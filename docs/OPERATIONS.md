@@ -83,6 +83,23 @@ Entware ADB 1.0.32 is incompatible with persistent Android 13 authorization.
 Use the checked, Alpine-hosted ADB 35 runtime installed by
 `scripts/install-router-adb.sh`.
 
+Reinstalling Entware on the router removes `/opt/alpine-adb` and
+`/opt/share/vw-bridge`, and `/readyz` then fails with `vw_command_failed`.
+Readiness failed from 2026-09-28. The router's USB drive was reformatted and
+Entware reinstalled on 2026-10-18 without this runtime, and it stayed broken
+until 2026-12-11. To recover, run the installer again, approve the new key on
+the phone with **Always allow from this computer**, then deploy:
+
+```bash
+ssh -p 2223 admin@192.168.1.1 'sh -s' < scripts/install-router-adb.sh
+ssh -p 2223 admin@192.168.1.1 \
+  'busybox chroot /opt/alpine-adb /usr/bin/adb devices -l'
+scripts/deploy.sh
+```
+
+Without `/sys` in the chroot, ADB lists the phone as `<unknown>`. That is
+expected, and `adb -s '<unknown>'` still reaches it.
+
 ## Deployment and validation
 
 ```bash
