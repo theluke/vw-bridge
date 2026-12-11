@@ -59,10 +59,36 @@ ssh -p 2223 admin@192.168.1.1 \
 Expected results are HTTP 200 with `"ready":true`, an ADB device state of
 `device`, and app status `"status":"ready"`.
 
-Each status or action preparation force-stops and relaunches the Volkswagen app
-before locating controls. This recovers stale connection-error screens without
-triggering flash or horn. The monitor gives `/readyz` 45 seconds to complete;
+Each status or action preparation force-stops the Volkswagen app and relaunches
+it in a cleared task before locating controls. This recovers stale
+connection-error screens and a leftover Play update prompt without triggering
+flash or horn. The monitor gives `/readyz` 45 seconds to complete;
 override this only with `VW_MONITOR_READY_TIMEOUT` on the monitoring host.
+
+## Volkswagen app updates
+
+Volkswagen eventually refuses old app versions. The app then opens Play's
+"To use this app, download the latest version" screen instead of the controls,
+and readiness fails. Play's own auto-update is enabled on the phone (over Wi-Fi,
+and for this app) but never runs. The phone stays awake while charging, and the
+bridge wakes it every few minutes, so Android never reports it idle, which Play's
+update jobs require. The app stayed on 4.3.2 from 2026-08-30 to 2026-12-11.
+
+`vw-bridge-update.timer` on the Pi therefore runs `update_app.py` daily at 13:00
+Europe/Dublin. It asks the phone script to open the app's Play page and tap
+**Update** only when Play offers it, then waits up to 10 minutes for the new
+version. It runs in the daytime only, outside the Garage siren's 23:00–06:00
+horn window, and does not catch up after downtime. While it holds the phone
+lock, a flash or horn request waits and may return `vw_timeout`.
+
+```bash
+ssh luca@192.168.1.50 'systemctl list-timers vw-bridge-update.timer'
+ssh luca@192.168.1.50 'journalctl -u vw-bridge-update.service -n 5'
+ssh luca@192.168.1.50 'sudo systemctl start vw-bridge-update.service'
+```
+
+Running it by hand is safe: it never opens the vehicle controls. The journal
+shows `up_to_date` or `updated` with the version codes.
 
 ## Reboot recovery
 
@@ -104,7 +130,7 @@ expected, and `adb -s '<unknown>'` still reaches it.
 
 ```bash
 ./.venv/bin/python -m pytest -q
-./.venv/bin/ruff check main.py monitor.py smartthings_mcp.py vw_android_app.py tests
+./.venv/bin/ruff check main.py monitor.py smartthings_mcp.py update_app.py vw_android_app.py tests
 bash -n scripts/deploy.sh scripts/android-boot.sh
 sh -n scripts/router-adb.sh scripts/install-router-adb.sh
 scripts/deploy.sh

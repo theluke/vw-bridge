@@ -11,8 +11,10 @@ The two actions are deliberately separate:
 - `/flash` taps the app resource `turnSignals`.
 - `/horn` taps the app resource `hornAndTurnSignals`.
 
-The phone script accepts only `status`, `flash`, and `horn`. Tests assert that
-each action taps its own resource. The first lights-only action was physically
+The phone script accepts only `status`, `update`, `flash`, and `horn`. Tests
+assert that each action taps its own resource, and that `update` taps only
+Play's own **Update** button (see [Operations](OPERATIONS.md#volkswagen-app-updates)).
+The first lights-only action was physically
 verified on 2026-08-30. Horn was not invoked because testing occurred late at
 night; it remains available for the existing SmartThings routine.
 

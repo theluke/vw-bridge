@@ -19,4 +19,4 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
-      - run: python -m ruff check main.py monitor.py tests
+      - run: python -m ruff check main.py monitor.py update_app.py vw_android_app.py tests

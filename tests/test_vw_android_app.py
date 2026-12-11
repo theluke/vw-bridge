@@ -1,6 +1,9 @@
+import itertools
 import subprocess
 import xml.etree.ElementTree as ET
 from unittest.mock import patch
+
+import pytest
 
 import vw_android_app
 
@@ -113,5 +116,83 @@ def test_prepare_app_restarts_stale_app_before_launching():
     commands = [call.args for call in adb.call_args_list]
     assert commands[-2:] == [
         ("shell", "am", "force-stop", "com.volkswagen.weconnect"),
-        ("shell", "am", "start", "-n", vw_android_app.APP_ACTIVITY),
+        (
+            "shell",
+            "am",
+            "start",
+            "-f",
+            vw_android_app.NEW_CLEARED_TASK,
+            "-n",
+            vw_android_app.APP_ACTIVITY,
+        ),
     ]
+
+
+def _phone(version_codes):
+    codes = iter(version_codes)
+
+    def adb(*arguments, timeout=20):
+        if arguments == ("get-state",):
+            return "device"
+        if arguments[:3] == ("shell", "dumpsys", "package"):
+            return f"    versionCode={next(codes)} minSdk=32 targetSdk=37\n"
+        return ""
+
+    return adb
+
+
+def test_update_taps_play_update_and_waits_for_new_version():
+    root = ET.fromstring(
+        '<hierarchy><node text="Uninstall" package="com.android.vending" '
+        'bounds="[216,536][376,593]" /><node text="Update" '
+        'package="com.android.vending" bounds="[734,536][834,593]" /></hierarchy>'
+    )
+
+    with patch.object(
+        vw_android_app, "_adb", side_effect=_phone([412030, 412030, 412040])
+    ), patch.object(vw_android_app, "_dump_ui", return_value=root), patch.object(
+        vw_android_app, "_tap"
+    ) as tap, patch.object(vw_android_app.time, "sleep"):
+        payload = vw_android_app.update()
+
+    tap.assert_called_once_with(root[1])
+    assert payload == {
+        "status": "updated",
+        "from_version_code": 412030,
+        "version_code": 412040,
+    }
+
+
+def test_update_reports_up_to_date_without_tapping():
+    root = ET.fromstring(
+        '<hierarchy><node text="Open" package="com.android.vending" '
+        'bounds="[734,536][834,593]" /></hierarchy>'
+    )
+
+    with patch.object(vw_android_app, "_adb", side_effect=_phone([412030])), patch.object(
+        vw_android_app, "_dump_ui", return_value=root
+    ), patch.object(vw_android_app, "_tap") as tap, patch.object(
+        vw_android_app.time, "sleep"
+    ):
+        payload = vw_android_app.update()
+
+    tap.assert_not_called()
+    assert payload == {"status": "up_to_date", "version_code": 412030}
+
+
+def test_update_never_taps_a_label_outside_play():
+    root = ET.fromstring(
+        '<hierarchy><node text="Update" package="com.volkswagen.weconnect" '
+        'bounds="[112,1580][968,1715]" /></hierarchy>'
+    )
+
+    with patch.object(vw_android_app, "_adb", side_effect=_phone([412030])), patch.object(
+        vw_android_app, "_dump_ui", return_value=root
+    ), patch.object(vw_android_app, "_tap") as tap, patch.object(
+        vw_android_app.time, "sleep"
+    ), patch.object(
+        vw_android_app.time, "monotonic", side_effect=itertools.count(0, 10)
+    ), pytest.raises(vw_android_app.AutomationError, match="play_unavailable"):
+        vw_android_app.update()
+
+    tap.assert_not_called()

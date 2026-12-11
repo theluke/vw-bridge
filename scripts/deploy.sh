@@ -80,7 +80,10 @@ if ! "$deploy_dir/venv/bin/python" -m pip uninstall -q -y weconnect weconnect-cl
     || ! "$deploy_dir/venv/bin/python" -m pip install -q -r "$deploy_dir/requirements.txt" \
     || ! deploy_android_script \
     || ! sudo install -m 0644 "$deploy_dir/vw-bridge.service" /etc/systemd/system/vw-bridge.service \
+    || ! sudo install -m 0644 "$deploy_dir/vw-bridge-update.service" /etc/systemd/system/vw-bridge-update.service \
+    || ! sudo install -m 0644 "$deploy_dir/vw-bridge-update.timer" /etc/systemd/system/vw-bridge-update.timer \
     || ! sudo systemctl daemon-reload \
+    || ! sudo systemctl enable --now vw-bridge-update.timer \
     || ! sudo systemctl restart vw-bridge \
     || ! curl --retry 10 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:5000/healthz >/dev/null; then
     rsync -a --delete --exclude='.git/' --exclude='.env' --exclude='venv/' "$backup/" "$deploy_dir/"

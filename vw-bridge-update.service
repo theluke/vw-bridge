@@ -1,0 +1,17 @@
+[Unit]
+Description=Update the Volkswagen app on the VW bridge phone
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=luca
+WorkingDirectory=/home/luca/scripts/vw-bridge
+EnvironmentFile=/home/luca/scripts/vw-bridge/.env
+ExecStart=/home/luca/scripts/vw-bridge/venv/bin/python3 update_app.py
+TimeoutStartSec=1000
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/luca/scripts/vw-bridge
+UMask=0077

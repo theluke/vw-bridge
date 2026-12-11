@@ -1,0 +1,11 @@
+[Unit]
+Description=Update the Volkswagen app on the VW bridge phone at midday
+
+[Timer]
+# Daytime only, outside the Garage siren's 23:00-06:00 horn window. No catch-up
+# run after downtime, so an update never starts at night.
+OnCalendar=*-*-* 13:00:00 Europe/Dublin
+Persistent=false
+
+[Install]
+WantedBy=timers.target
